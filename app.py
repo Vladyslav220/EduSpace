@@ -1,6 +1,8 @@
 from flask import Flask
+from repositories.database import init
 
 app = Flask(__name__)
+init()
 
 @app.route("/")
 def home():
