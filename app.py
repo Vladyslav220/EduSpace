@@ -1,14 +1,40 @@
-from flask import Flask
-from repositories.database import init
+import os
+import secrets
+from flask import Flask, session, redirect, render_template_string
+from repositories.database import init, connect
 from controllers.auth import bp
 
 app = Flask(__name__)
+app.secret_key = os.environ.get('EDUSPACE_SECRET') or secrets.token_hex(32)
 init()
 app.register_blueprint(bp)
 
+@app.before_request
+def validate_session():
+    if 'uid' in session:
+        with connect() as db:
+            user = db.execute('select role from users where id=?', (session['uid'],)).fetchone()
+        if user is None:
+            session.clear()
+        else:
+            session['role'] = user['role']
+
 @app.route('/')
 def home():
-    return '<h1>EduSpace</h1><h2>Система онлайн-освіти</h2><p>Платформа для навчання студентів.</p><a href="/register">Реєстрація</a>'
+    return render_template_string('''<h1>EduSpace</h1><h2>Система онлайн-освіти</h2><p>Платформа для навчання студентів.</p>
+    {% if session.get('uid') %}<a href="/dashboard">Кабінет</a> | <a href="/logout">Вийти</a>
+    {% else %}<a href="/register">Реєстрація</a> | <a href="/login">Увійти</a>{% endif %}''')
+
+@app.route('/dashboard')
+def dashboard():
+    if not session.get('uid'):
+        return redirect('/login')
+    with connect() as db:
+        user = db.execute('select name,role from users where id=?', (session['uid'],)).fetchone()
+    if user is None:
+        session.clear()
+        return redirect('/login')
+    return render_template_string('''<h1>Особистий кабінет</h1><p>Вітаємо, {{ user.name }}!</p><p>Роль: {{ roles.get(user.role, user.role) }}</p><a href="/">На головну</a> | <a href="/logout">Вийти</a>''', user=user, roles={'student':'Студент','teacher':'Викладач','admin':'Адміністратор'})
 
 if __name__ == '__main__':
     app.run()

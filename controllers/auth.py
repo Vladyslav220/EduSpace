@@ -1,6 +1,6 @@
 import sqlite3
-from flask import Blueprint, request, render_template, redirect
-from werkzeug.security import generate_password_hash
+from flask import Blueprint, request, render_template, redirect, session
+from werkzeug.security import generate_password_hash, check_password_hash
 from repositories.database import connect
 
 bp = Blueprint('auth', __name__)
@@ -17,9 +17,11 @@ def register():
         else:
             try:
                 with connect() as db:
-                    db.execute('insert into users(name,email,password,role) values(?,?,?,?)',
+                    cursor = db.execute('insert into users(name,email,password,role) values(?,?,?,?)',
                                (name, email, generate_password_hash(password), 'student'))
-                return redirect('/registered')
+                session.clear()
+                session.update(uid=cursor.lastrowid, role='student')
+                return redirect('/dashboard')
             except sqlite3.IntegrityError:
                 error = 'Email вже існує'
     return render_template('register.html', error=error)
@@ -27,3 +29,23 @@ def register():
 @bp.route('/registered')
 def registered():
     return '<h1>Реєстрацію завершено</h1><a href="/">На головну</a>'
+
+@bp.route('/login', methods=['GET', 'POST'])
+def login():
+    error = ''
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().lower()
+        password = request.form.get('password', '')
+        with connect() as db:
+            user = db.execute('select * from users where email=?', (email,)).fetchone()
+        if user and check_password_hash(user['password'], password):
+            session.clear()
+            session.update(uid=user['id'], role=user['role'])
+            return redirect('/dashboard')
+        error = 'Невірна пошта або пароль'
+    return render_template('login.html', error=error)
+
+@bp.route('/logout')
+def logout():
+    session.clear()
+    return redirect('/')
