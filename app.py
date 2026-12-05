@@ -3,11 +3,15 @@ import secrets
 from flask import Flask, session, redirect, render_template_string
 from repositories.database import init, connect
 from controllers.auth import bp
+from controllers.catalog import bp as catalog_bp
+from repositories.catalog_seed import seed_catalog
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('EDUSPACE_SECRET') or secrets.token_hex(32)
 init()
 app.register_blueprint(bp)
+app.register_blueprint(catalog_bp)
+seed_catalog()
 
 @app.before_request
 def validate_session():
@@ -21,7 +25,7 @@ def validate_session():
 
 @app.route('/')
 def home():
-    return render_template_string('''<h1>EduSpace</h1><h2>Система онлайн-освіти</h2><p>Платформа для навчання студентів.</p>
+    return render_template_string('''<h1>EduSpace</h1><h2>Система онлайн-освіти</h2><p>Платформа для навчання студентів.</p><p><a href="/courses">Каталог курсів</a></p>
     {% if session.get('uid') %}<a href="/dashboard">Кабінет</a> | <a href="/logout">Вийти</a>
     {% else %}<a href="/register">Реєстрація</a> | <a href="/login">Увійти</a>{% endif %}''')
 
