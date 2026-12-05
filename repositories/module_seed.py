@@ -147,9 +147,14 @@ def seed_modules():
             course = db.execute("select id from courses where title=?", (title,)).fetchone()
             if course is None:
                 continue
-            for name, theory, task in lessons:
+            for index, (name, theory, task) in enumerate(lessons, 1):
                 row = db.execute("select id from modules where course=? and title=?", (course["id"], name)).fetchone()
                 mid = row["id"] if row else db.execute("insert into modules(course,title) values(?,?)", (course["id"], name)).lastrowid
                 for label, content in [("Теорія", theory), ("Практичне завдання", task)]:
                     if not db.execute("select 1 from materials where module=? and title=? and kind=?", (mid,label,"text")).fetchone():
                         db.execute("insert into materials(module,title,content,kind) values(?,?,?,?)", (mid,label,content,"text"))
+
+                prefix = {"Python з нуля":"2-Python", "Веброзробка HTML і CSS":"2-Web", "SQL та бази даних":"2-SQL", "Digital-маркетинг":"4-Digital", "SMM та контент":"4-SMM", "UI/UX дизайн":"5-UI-UX"}[title]
+                url = f"/static/videos/{prefix}-{index}.mp4"
+                if not db.execute("select 1 from materials where module=? and kind=?", (mid,"video")).fetchone():
+                    db.execute("insert into materials(module,title,content,kind) values(?,?,?,?)", (mid,"Відеоматеріал",url,"video"))

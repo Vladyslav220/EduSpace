@@ -28,5 +28,5 @@ def module(mid):
             abort(404)
         if not db.execute('select 1 from enrollments where user=? and course=?', (session['uid'], m['course'])).fetchone():
             abort(403)
-        mats = db.execute("select * from materials where module=? and kind='text' order by id", (mid,)).fetchall()
+        mats = db.execute("select * from materials where module=? and kind in ('text','video') order by id", (mid,)).fetchall()
     return render_template('module_0.html', m=m, mats=mats)
