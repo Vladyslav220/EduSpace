@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, abort, request
+from flask import Blueprint, render_template, abort, request, session
 from repositories.database import connect
 
 bp = Blueprint('catalog', __name__)
@@ -33,6 +33,7 @@ def catalog():
 def course(cid):
     with connect() as db:
         item = db.execute('select c.*, u.name as teacher_name from courses c left join users u on u.id=c.teacher where c.id=?', (cid,)).fetchone()
+        enrolled = db.execute('select 1 from enrollments where user=? and course=?', (session.get('uid'), cid)).fetchone()
     if item is None:
         abort(404)
-    return render_template('course.html', course=item)
+    return render_template('course.html', course=item, enrolled=bool(enrolled))

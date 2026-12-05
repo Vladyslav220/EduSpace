@@ -5,12 +5,14 @@ from repositories.database import init, connect
 from controllers.auth import bp
 from controllers.catalog import bp as catalog_bp
 from repositories.catalog_seed import seed_catalog
+from controllers.learning import bp as learning_bp
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('EDUSPACE_SECRET') or secrets.token_hex(32)
 init()
 app.register_blueprint(bp)
 app.register_blueprint(catalog_bp)
+app.register_blueprint(learning_bp)
 seed_catalog()
 
 @app.before_request
@@ -38,7 +40,9 @@ def dashboard():
     if user is None:
         session.clear()
         return redirect('/login')
-    return render_template_string('''<h1>Особистий кабінет</h1><p>Вітаємо, {{ user.name }}!</p><p>Роль: {{ roles.get(user.role, user.role) }}</p><a href="/">На головну</a> | <a href="/logout">Вийти</a>''', user=user, roles={'student':'Студент','teacher':'Викладач','admin':'Адміністратор'})
+    with connect() as db:
+        courses = db.execute('select c.*, e.progress from enrollments e join courses c on c.id=e.course where e.user=? order by c.id', (session['uid'],)).fetchall()
+    return render_template_string('''<h1>Особистий кабінет</h1><p>Вітаємо, {{ user.name }}!</p><p>Роль: {{ roles.get(user.role, user.role) }}</p>{% if user.role == 'student' %}<h2>Мої курси</h2>{% for c in courses %}<p><a href="/course/{{ c.id }}">{{ c.title }}</a></p>{% else %}<p>Ви ще не записані на курси.</p>{% endfor %}<p><a href="/courses">Каталог курсів</a></p>{% endif %}<a href="/">На головну</a> | <a href="/logout">Вийти</a>''', user=user, courses=courses, roles={'student':'Студент','teacher':'Викладач','admin':'Адміністратор'})
 
 if __name__ == '__main__':
     app.run()
