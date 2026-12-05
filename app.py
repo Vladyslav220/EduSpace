@@ -5,6 +5,7 @@ from repositories.database import init, connect
 from controllers.auth import bp
 from controllers.catalog import bp as catalog_bp
 from repositories.catalog_seed import seed_catalog
+from repositories.module_seed import seed_modules
 from controllers.learning import bp as learning_bp
 
 app = Flask(__name__)
@@ -14,6 +15,7 @@ app.register_blueprint(bp)
 app.register_blueprint(catalog_bp)
 app.register_blueprint(learning_bp)
 seed_catalog()
+seed_modules()
 
 @app.before_request
 def validate_session():

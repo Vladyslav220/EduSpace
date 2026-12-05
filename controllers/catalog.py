@@ -34,6 +34,7 @@ def course(cid):
     with connect() as db:
         item = db.execute('select c.*, u.name as teacher_name from courses c left join users u on u.id=c.teacher where c.id=?', (cid,)).fetchone()
         enrolled = db.execute('select 1 from enrollments where user=? and course=?', (session.get('uid'), cid)).fetchone()
+        modules = db.execute("select * from modules where course=? order by id", (cid,)).fetchall()
     if item is None:
         abort(404)
-    return render_template('course.html', course=item, enrolled=bool(enrolled))
+    return render_template('course.html', course=item, enrolled=bool(enrolled), modules=modules)
