@@ -87,3 +87,20 @@ def edit(cid):
             modules.append(dict(m,materials=materials))
     return render_template('edit_0.html',c=c,modules=modules)
 
+
+@bp.route('/reports')
+def reports():
+    role('admin','teacher')
+    with connect() as db:
+        rows=db.execute('select u.name,count(distinct c.id) courses,count(e.user) students,coalesce(avg(e.progress),0) rating,coalesce(sum(e.paid),0) revenue from users u join courses c on c.teacher=u.id left join enrollments e on e.course=c.id where ?="admin" or u.id=? group by u.id order by rating desc',(session['role'],session['uid'])).fetchall()
+        courses=db.execute("""select c.id,c.title,c.category,u.name teacher,count(e.user) students,coalesce(sum(e.paid),0) revenue,coalesce(avg(e.progress),0) progress from courses c join users u on u.id=c.teacher left join enrollments e on e.course=c.id where ?='admin' or c.teacher=? group by c.id order by students desc,c.id""",(session['role'],session['uid'])).fetchall()
+        unique_students=db.execute("select count(distinct e.user) from enrollments e join courses c on c.id=e.course where ?='admin' or c.teacher=?",(session['role'],session['uid'])).fetchone()[0]
+    return render_template('reports.html',rows=rows,courses=courses,unique_students=unique_students,total_revenue=sum(c['revenue'] for c in courses),total_enrollments=sum(c['students'] for c in courses),max_students=max((c['students'] for c in courses),default=0) or 1,max_revenue=max((c['revenue'] for c in courses),default=0) or 1,revenue_courses=sorted(courses,key=lambda c:c['revenue'],reverse=True))
+
+@bp.route('/admin')
+def admin():
+    role('admin')
+    with connect() as db:
+        users=db.execute('select id,name,email,role from users order by id').fetchall()
+        courses=db.execute('select c.*,u.name teacher_name from courses c join users u on u.id=c.teacher order by c.id').fetchall()
+    return render_template('admin_0.html',users=users,courses=courses)

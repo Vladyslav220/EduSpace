@@ -1,6 +1,7 @@
 import os
 import secrets
 from flask import Flask, session, redirect, render_template_string
+from werkzeug.security import generate_password_hash
 from repositories.database import init, connect
 from controllers.auth import bp
 from controllers.catalog import bp as catalog_bp
@@ -14,6 +15,8 @@ from patterns.strategy import CategoryStrategy, PopularStrategy
 app = Flask(__name__)
 app.secret_key = os.environ.get('EDUSPACE_SECRET') or secrets.token_hex(32)
 init()
+with connect() as db:
+    db.execute("insert or ignore into users(name,email,password,role) values(?,?,?,?)", ('Адміністратор','admin@demo.ua',generate_password_hash('Demo1234'),'admin'))
 app.register_blueprint(bp)
 app.register_blueprint(catalog_bp)
 app.register_blueprint(learning_bp)
@@ -58,6 +61,8 @@ def dashboard():
     if user is None:
         session.clear()
         return redirect('/login')
+    if user['role'] == 'admin':
+        return redirect('/admin')
     if user['role'] == 'teacher':
         return redirect('/teacher')
     with connect() as db:
