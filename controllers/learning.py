@@ -1,6 +1,7 @@
 from flask import Blueprint, session, redirect, abort, render_template, request
 import json
 from repositories.database import connect
+from services.progress import update_progress, PASS_SCORE
 
 bp = Blueprint('learning', __name__)
 
@@ -44,4 +45,5 @@ def module(mid):
             score = round(100 * sum(a['ok'] for a in answers) / len(answers))
             db.execute('insert into quiz_history(user,module,score,answers) values(?,?,?,?)', (session['uid'],mid,score,json.dumps(answers,ensure_ascii=False)))
             db.execute('insert into attempts values(?,?,?) on conflict(user,module) do update set score=max(score,excluded.score)', (session['uid'],mid,score))
-    return render_template('module_0.html', m=m, mats=mats, quizzes=quizzes, score=score)
+        progress = update_progress(db, session['uid'], m['course'])
+    return render_template('module_0.html', m=m, mats=mats, quizzes=quizzes, score=score, progress=progress, pass_score=PASS_SCORE)

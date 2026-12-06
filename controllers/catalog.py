@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, abort, request, session
 from repositories.database import connect
+from services.progress import update_progress, PASS_SCORE
 
 bp = Blueprint('catalog', __name__)
 
@@ -34,7 +35,8 @@ def course(cid):
     with connect() as db:
         item = db.execute('select c.*, u.name as teacher_name from courses c left join users u on u.id=c.teacher where c.id=?', (cid,)).fetchone()
         enrolled = db.execute('select 1 from enrollments where user=? and course=?', (session.get('uid'), cid)).fetchone()
-        modules = db.execute("select * from modules where course=? order by id", (cid,)).fetchall()
+        modules = db.execute("select m.*, a.score from modules m left join attempts a on a.module=m.id and a.user=? where m.course=? order by m.id", (session.get('uid'), cid)).fetchall()
+        progress = update_progress(db, session['uid'], cid) if enrolled else 0
     if item is None:
         abort(404)
-    return render_template('course.html', course=item, enrolled=bool(enrolled), modules=modules)
+    return render_template('course.html', course=item, enrolled=bool(enrolled), modules=modules, progress=progress, pass_score=PASS_SCORE)
