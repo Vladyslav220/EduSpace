@@ -47,3 +47,15 @@ def module(mid):
             db.execute('insert into attempts values(?,?,?) on conflict(user,module) do update set score=max(score,excluded.score)', (session['uid'],mid,score))
         progress = update_progress(db, session['uid'], m['course'])
     return render_template('module_0.html', m=m, mats=mats, quizzes=quizzes, score=score, progress=progress, pass_score=PASS_SCORE)
+
+@bp.get('/certificate/<int:sid>')
+def certificate(sid):
+    if not session.get('uid'):
+        return redirect('/login')
+    if session.get('role') != 'student':
+        abort(403)
+    with connect() as db:
+        c = db.execute('select u.name,c.title from certificates s join users u on u.id=s.user join courses c on c.id=s.course where s.id=? and s.user=?', (sid,session['uid'])).fetchone()
+    if c is None:
+        abort(404)
+    return render_template('certificate_0.html', c=c)
