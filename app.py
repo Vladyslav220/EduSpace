@@ -8,6 +8,7 @@ from repositories.catalog_seed import seed_catalog
 from repositories.module_seed import seed_modules
 from controllers.learning import bp as learning_bp
 from services.progress import update_progress
+from controllers.management import bp as management_bp
 from patterns.strategy import CategoryStrategy, PopularStrategy
 
 app = Flask(__name__)
@@ -16,8 +17,21 @@ init()
 app.register_blueprint(bp)
 app.register_blueprint(catalog_bp)
 app.register_blueprint(learning_bp)
-seed_catalog()
-seed_modules()
+app.register_blueprint(management_bp)
+# Seed the initial catalogue once, preserving subsequent teacher edits.
+with connect() as db:
+    db.execute('create table if not exists app_settings(key text primary key)')
+    seeded = db.execute("select 1 from app_settings where key='catalog_seeded'").fetchone()
+if not seeded:
+    with connect() as db:
+        has_courses = db.execute("select 1 from courses limit 1").fetchone()
+        has_modules = db.execute("select 1 from modules limit 1").fetchone()
+    if not has_courses:
+        seed_catalog()
+    if not has_modules:
+        seed_modules()
+    with connect() as db:
+        db.execute("insert or ignore into app_settings values('catalog_seeded')")
 
 @app.before_request
 def validate_session():
@@ -44,6 +58,8 @@ def dashboard():
     if user is None:
         session.clear()
         return redirect('/login')
+    if user['role'] == 'teacher':
+        return redirect('/teacher')
     with connect() as db:
         for row in db.execute('select course from enrollments where user=?', (session['uid'],)).fetchall():
             update_progress(db, session['uid'], row['course'])
