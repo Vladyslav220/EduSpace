@@ -10,6 +10,7 @@ from repositories.module_seed import seed_modules
 from controllers.learning import bp as learning_bp
 from services.progress import update_progress
 from controllers.management import bp as management_bp
+from controllers.api import bp as api_bp
 from patterns.strategy import CategoryStrategy, PopularStrategy
 
 app = Flask(__name__)
@@ -21,6 +22,7 @@ app.register_blueprint(bp)
 app.register_blueprint(catalog_bp)
 app.register_blueprint(learning_bp)
 app.register_blueprint(management_bp)
+app.register_blueprint(api_bp)
 # Seed the initial catalogue once, preserving subsequent teacher edits.
 with connect() as db:
     db.execute('create table if not exists app_settings(key text primary key)')
