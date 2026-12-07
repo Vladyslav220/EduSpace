@@ -1,8 +1,10 @@
-<!doctype html><html lang="uk"><meta charset="utf-8"><title>Каталог курсів</title><h1>Каталог курсів</h1><a href="/">На головну</a><form method="get" action="{{ url_for('catalog.catalog') }}">
+{% extends 'base.html' %}{% block content %}
+<h1>Каталог курсів</h1><a href="/">На головну</a><form class="filters" method="get" action="{{ url_for('catalog.catalog') }}">
 <label>Пошук <input name="q" value="{{ q }}" placeholder="Назва курсу або викладач"></label>
 <label>Категорія <select name="category"><option value="">Усі</option>{% for v in ['Програмування','Маркетинг','Дизайн'] %}<option value="{{ v }}" {% if category == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
-<label>Рівень <select name="level"><option value="">Усі</option>{% for v in ['Початковий','Середній'] %}<option value="{{ v }}" {% if level == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label>Рівень <select name="level"><option value="">Усі</option>{% for v in ['Початковий','Середній','Просунутий'] %}<option value="{{ v }}" {% if level == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
 <label>Вартість <select name="price"><option value="">Усі</option><option value="free" {% if price == 'free' %}selected{% endif %}>Безкоштовні</option><option value="paid" {% if price == 'paid' %}selected{% endif %}>Платні</option></select></label>
 <button type="submit">Знайти</button> <a href="{{ url_for('catalog.catalog') }}">Скинути</a></form>
 <p>Знайдено курсів: {{ courses|length }}</p>
-{% for c in courses %}<article><h2><a href="{{ url_for('catalog.course', cid=c.id) }}">{{ c.title }}</a></h2><p>{{ c.category }} · {{ c.level }}</p><p>Викладач: {{ c.teacher_name }}</p><p>{{ c.price ~ ' грн' if c.price else 'Безкоштовно' }}</p></article>{% else %}<p>За заданими параметрами курсів не знайдено.</p>{% endfor %}</html>
+<div class="coursegrid">{% for c in courses %}<article class="coursecard"><div class="cover {{ 'design' if c.category=='Дизайн' else 'marketing' if c.category=='Маркетинг' else 'code' }}"><small>EDUSPACE / COURSE</small><strong>{{ '✳' if c.category=='Дизайн' else '↗' if c.category=='Маркетинг' else '</>' }}</strong><span>{{ c.category }}</span></div><div class="cardbody"><small class="tag">{{ c.level }}</small><h3>{{ c.title }}</h3><p>{{ c.description }}</p><small>Викладач: {{ c.teacher_name }}</small><div class="cardbottom"><b>{{ c.price ~ ' грн' if c.price else 'Безкоштовно' }}</b><a class="btn" href="{{ url_for('catalog.course', cid=c.id) }}">Детальніше →</a></div></div></article>{% else %}<p>За заданими параметрами курсів не знайдено.</p>{% endfor %}</div>
+{% endblock %}
