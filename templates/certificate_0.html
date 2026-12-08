@@ -1,3 +1,1 @@
-{% extends 'base.html' %}{% block content %}
-<style>@media print { .actions {display:none} }</style><article style="text-align:center;padding:70px;border:5px double #5145cd"><h1>СЕРТИФІКАТ</h1><h2>{{ c.name }}</h2><p>успішно завершив(-ла) курс</p><h2>{{ c.title }}</h2><p>EduSpace</p></article><p class="actions"><button onclick="window.print()">Друк / PDF</button> | <a href="/dashboard">Мій кабінет</a></p>
-{% endblock %}
+{% extends "base.html" %}{% block content %}<article style="text-align:center;padding:70px;border:5px double #5145cd"><h1>СЕРТИФІКАТ</h1><h2>{{c.name}}</h2><p>успішно завершив(-ла) курс</p><h2>{{c.title}}</h2><button onclick="print()">Друк / PDF</button></article>{% endblock %}

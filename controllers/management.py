@@ -3,15 +3,17 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3,json
 from repositories.database import connect
 from services.access import role,owned
-from services.progress import update_progress
-from patterns.builder import CourseBuilder
-from patterns.factory import TextCreator, VideoCreator, QuizCreator
+from services.learning import bus
+from patterns import *
 bp=Blueprint("management",__name__)
 
-@bp.route('/teacher')
+@bp.route('/dashboard')
 def dashboard():
-    role('teacher'); uid=session['uid']
+    role('student','teacher','admin'); uid=session['uid']
     with connect() as db:
+        if session['role']=='student':
+            rows=db.execute('select c.*,e.progress from enrollments e join courses c on c.id=e.course where e.user=?',(uid,)).fetchall(); rec=CategoryStrategy().recommend(db,uid) or PopularStrategy().recommend(db,uid); cert=db.execute('select s.id,c.title from certificates s join courses c on c.id=s.course where s.user=?',(uid,)).fetchall()
+            return render_template('dashboard_1.html',rows=rows,rec=rec,cert=cert)
         rows=db.execute('select c.*,count(e.user) students,coalesce(sum(e.paid),0) revenue,coalesce(avg(e.progress),0) progress from courses c left join enrollments e on e.course=c.id where ?="admin" or c.teacher=? group by c.id order by students desc',(session['role'],uid)).fetchall(); users=db.execute('select id,name,email,role from users').fetchall() if session['role']=='admin' else []
         journal=[]
         for course in rows:
@@ -31,7 +33,7 @@ def dashboard():
 
 @bp.route('/create',methods=['GET','POST'])
 def create():
-    role('teacher')
+    role('teacher','admin')
     if request.method=='POST':
         f=request.form; q=json.dumps({'question':f['question'],'options':[f['correct'],f['wrong']],'answer':0},ensure_ascii=False); mats=[TextCreator().create('Матеріал',f['material']),QuizCreator().create('Тест',q)]
         if f['video']: mats.append(VideoCreator().create('Відеолекція',f['video']))
@@ -79,14 +81,13 @@ def edit(cid):
                 else: abort(400)
             if action in ('add_module','delete_module'):
                 for student in db.execute('select user from enrollments where course=?',(cid,)).fetchall():
-                    update_progress(db,student['user'],cid)
+                    bus.publish(db,student['user'],cid)
             return redirect('/edit/'+str(cid))
         modules=[]
         for m in db.execute('select * from modules where course=? order by id',(cid,)):
             materials=[dict(x,quiz=json.loads(x['content']) if x['kind']=='quiz' else None) for x in db.execute('select * from materials where module=? order by id',(m['id'],))]
             modules.append(dict(m,materials=materials))
     return render_template('edit_0.html',c=c,modules=modules)
-
 
 @bp.route('/reports')
 def reports():
@@ -96,11 +97,3 @@ def reports():
         courses=db.execute("""select c.id,c.title,c.category,u.name teacher,count(e.user) students,coalesce(sum(e.paid),0) revenue,coalesce(avg(e.progress),0) progress from courses c join users u on u.id=c.teacher left join enrollments e on e.course=c.id where ?='admin' or c.teacher=? group by c.id order by students desc,c.id""",(session['role'],session['uid'])).fetchall()
         unique_students=db.execute("select count(distinct e.user) from enrollments e join courses c on c.id=e.course where ?='admin' or c.teacher=?",(session['role'],session['uid'])).fetchone()[0]
     return render_template('reports.html',rows=rows,courses=courses,unique_students=unique_students,total_revenue=sum(c['revenue'] for c in courses),total_enrollments=sum(c['students'] for c in courses),max_students=max((c['students'] for c in courses),default=0) or 1,max_revenue=max((c['revenue'] for c in courses),default=0) or 1,revenue_courses=sorted(courses,key=lambda c:c['revenue'],reverse=True))
-
-@bp.route('/admin')
-def admin():
-    role('admin')
-    with connect() as db:
-        users=db.execute('select id,name,email,role from users order by id').fetchall()
-        courses=db.execute('select c.*,u.name teacher_name from courses c join users u on u.id=c.teacher order by c.id').fetchall()
-    return render_template('admin_0.html',users=users,courses=courses)
